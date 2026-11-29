@@ -5637,6 +5637,16 @@ function carregaGA4(){
 document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaGA4, 0); });
 carregaGA4();
 
+/* ----- TikTok Pixel: só carrega se a cliente aceitar todos os cookies ----- */
+const TIKTOK_PIXEL_ID = 'DC5K72RC77UDM53NJ5BG';
+function carregaTikTokPixel(){
+  if (window.__tiktokPixelOn || !pixelsLiberados()) return;
+  window.__tiktokPixelOn = true;
+  !function (w, d, t) { w.TiktokAnalyticsObject = t; var ttq = w[t] = w[t] || []; ttq.methods = ["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"]; ttq.setAndDefer = function(t,e){ t[e] = function(){ t.push([e].concat(Array.prototype.slice.call(arguments,0))); }; }; for (var i = 0; i < ttq.methods.length; i++) ttq.setAndDefer(ttq, ttq.methods[i]); ttq.instance = function(t){ for (var e = ttq._i[t] || [], n = 0; n < ttq.methods.length; n++) ttq.setAndDefer(e, ttq.methods[n]); return e; }; ttq.load = function(e,n){ var r = "https://analytics.tiktok.com/i18n/pixel/events.js"; ttq._i = ttq._i || {}; ttq._i[e] = []; ttq._i[e]._u = r; ttq._t = ttq._t || {}; ttq._t[e] = +new Date; ttq._o = ttq._o || {}; ttq._o[e] = n || {}; var o = d.createElement("script"); o.type = "text/javascript"; o.async = true; o.src = r + "?sdkid=" + e + "&lib=" + t; var a = d.getElementsByTagName("script")[0]; a.parentNode.insertBefore(o, a); }; ttq.load(TIKTOK_PIXEL_ID); ttq.page(); }(window, document, 'ttq');
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaTikTokPixel, 0); });
+carregaTikTokPixel();
+
 /* ----- título e descrição de cada página (Google e compartilhamento) ----- */
 const DESC_LOJA = 'EME Moda & Fit: moda fitness feminina. Frete grátis acima de R$ 250, 5% OFF na primeira compra e envio para todo o Brasil.';
 function setMeta(titulo, desc){ document.title = titulo; const m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', desc); const og = document.querySelector('meta[property="og:title"]'); if (og) og.setAttribute('content', titulo); const od = document.querySelector('meta[property="og:description"]'); if (od) od.setAttribute('content', desc); }
