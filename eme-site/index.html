@@ -10501,6 +10501,125 @@ if (sbOn()){
     const i = t.closest('[data-declimp]'); if (i){ e.preventDefault(); e.stopImmediatePropagation(); return imprimirDeclaracao(+i.dataset.declimp); }
     const n = t.closest('[data-nfped]'); if (n){ e.preventDefault(); e.stopImmediatePropagation(); gesAtual = 'notafiscal'; return renderGestao(); } }, true);
 }
+
+/* v152 · impressão direta nas térmicas (USB, porta COM e Bluetooth) + texto oficial da declaração dentro da etiqueta */
+{
+  /* texto oficial dos Correios também na declaração que sai junto da etiqueta */
+  const _etO = etiquetaHTML; etiquetaHTML = function(d, declara){ let h = _etO.apply(this, arguments);
+    return h.replace(/<p style="font-size:10px">Declaro que não me enquadro[\s\S]*?<\/p>/, `<p style="font-size:8.5px;line-height:1.3">Declaro que não me enquadro no conceito de contribuinte previsto no art. 4º da Lei Complementar nº 87/1996, uma vez que não realizo, com habitualidade ou em volume que caracterize intuito comercial, operações de circulação de mercadoria, ainda que se iniciem no exterior, ou estou dispensado da emissão da nota fiscal por força da legislação tributária vigente, responsabilizando-me, nos termos da lei e a quem de direito, por informações inexatas ou falsas. Declaro ainda que não estou postando conteúdo inflamável, explosivo, causador de combustão espontânea, tóxico, corrosivo, gás ou qualquer outro conteúdo que constitua perigo, conforme o art. 13 do Título IV da Lei nº 6.538/78.</p><p style="font-size:8px">Constitui crime contra a ordem tributária suprimir ou reduzir tributo, ou contribuição social e qualquer acessório (Lei 8.137/90 Art. 1º, V).</p>`); };
+
+  const TEM = {serial: !!navigator.serial, usb: !!navigator.usb, bt: !!navigator.bluetooth};
+  const VIAS = {off:'Desligada (usa a janela de impressão)', serial:'USB ou Bluetooth pela porta COM', usb:'USB direto', bt:'Bluetooth (BLE)'};
+  const LINGUAS = {escpos:'ESC/POS (cupom: Epson, Elgin, Bematech, Daruma, Knup, mini Bluetooth)', tspl:'TSPL (etiqueta: Elgin L42 Pro, Argox, iDPRT, Munbyn, Jadens, Tomate)', zpl:'ZPL (etiqueta: Zebra)'};
+  const DOTS = {'80mm':576, '76mm':512, '58mm':384, '57mm':384, '62mm':464, '100x150':800, '4x6':812, '100x100':800, 'a6':832};
+  const ALT = {'100x150':1200, '4x6':1218, '100x100':800, 'a6':1184};
+  const BT_SERV = ['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb'];
+  const cfgD = uso => (IMPRESSAO.direta && IMPRESSAO.direta[uso]) || {via:'off', lingua: uso==='Cupom' ? 'escpos' : 'tspl', baud:9600};
+  const setD = (uso, v) => { IMPRESSAO = {...IMPRESSAO, direta:{...(IMPRESSAO.direta||{}), [uso]:{...cfgD(uso), ...v}}}; try { salvarAgora?.(); } catch(_){} };
+  const CON = {}; /* conexões abertas nesta sessão: {uso: {via, escreve, nome}} */
+  const msgD = {};
+
+  async function abreSerial(port, baud){ if (!port.writable) await port.open({baudRate: baud || 9600}); const w = port.writable.getWriter();
+    return {nome:'Porta COM', escreve: async b => { await w.write(b); }, fecha: async () => { try { w.releaseLock(); await port.close(); } catch(_){} }}; }
+  async function abreUSB(dev){ if (!dev.opened) await dev.open(); if (dev.configuration === null) await dev.selectConfiguration(1);
+    let ifc = null, ep = null;
+    for (const i of dev.configuration.interfaces) for (const a of i.alternates) { const o = a.endpoints.find(e => e.direction === 'out' && e.type === 'bulk'); if (o && !ep){ ifc = i.interfaceNumber; ep = o.endpointNumber; } }
+    if (ep === null) throw new Error('Essa impressora não aceitou a conexão USB direta.');
+    await dev.claimInterface(ifc);
+    return {nome: dev.productName || 'Impressora USB', escreve: async b => { for (let i = 0; i < b.length; i += 16384) await dev.transferOut(ep, b.slice(i, i + 16384)); }, fecha: async () => { try { await dev.close(); } catch(_){} }}; }
+  async function abreBT(dev){ const g = await dev.gatt.connect(); let ch = null;
+    for (const s of await g.getPrimaryServices()) { for (const c of await s.getCharacteristics()) if (c.properties.write || c.properties.writeWithoutResponse){ ch = c; break; } if (ch) break; }
+    if (!ch) throw new Error('Não achei o canal de impressão dessa impressora Bluetooth.');
+    return {nome: dev.name || 'Impressora Bluetooth', escreve: async b => { for (let i = 0; i < b.length; i += 180){ const p = b.slice(i, i + 180); if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(p); else await ch.writeValue(p); await new Promise(r => setTimeout(r, 8)); } }, fecha: async () => { try { g.disconnect(); } catch(_){} }}; }
+
+  const ABERTAS = new WeakMap(); /* mesma impressora usada para cupom e etiqueta: abre uma vez só */
+  const igual = (a, b) => a && b && Object.keys(a).every(k => a[k] === b[k]);
+  const reusa = async (alvo, abre) => { if (ABERTAS.has(alvo)) return ABERTAS.get(alvo); const x = await abre(); ABERTAS.set(alvo, x); const f = x.fecha; x.fecha = async () => { ABERTAS.delete(alvo); await f(); }; return x; };
+  async function conecta(uso, pedir){ const c = cfgD(uso); if (c.via === 'off') return null; if (CON[uso] && CON[uso].via === c.via) return CON[uso];
+    let x = null, info = null;
+    if (c.via === 'serial'){ if (!TEM.serial) throw new Error('Este navegador não tem conexão pela porta COM. Use o Chrome ou o Edge no computador.');
+      const ps = await navigator.serial.getPorts(); let port = c.dev ? ps.find(p => igual(c.dev, p.getInfo ? p.getInfo() : {})) : (ps.length === 1 ? ps[0] : null);
+      if (pedir && (!port || c.trocar)) port = await navigator.serial.requestPort(); if (!port) return null; info = port.getInfo ? port.getInfo() : {}; x = await reusa(port, () => abreSerial(port, c.baud)); }
+    if (c.via === 'usb'){ if (!TEM.usb) throw new Error('Este navegador não tem conexão USB direta. Use o Chrome ou o Edge.');
+      const ds = await navigator.usb.getDevices(); let dev = c.dev ? ds.find(d => igual(c.dev, {vendorId:d.vendorId, productId:d.productId, serialNumber:d.serialNumber||''})) : (ds.length === 1 ? ds[0] : null);
+      if (pedir && (!dev || c.trocar)) dev = await navigator.usb.requestDevice({filters:[]}); if (!dev) return null; info = {vendorId:dev.vendorId, productId:dev.productId, serialNumber:dev.serialNumber||''}; x = await reusa(dev, () => abreUSB(dev)); }
+    if (c.via === 'bt'){ if (!TEM.bt) throw new Error('Este navegador não tem Bluetooth. Use o Chrome no Android ou no computador.');
+      let dev = null; if (navigator.bluetooth.getDevices){ try { const ds = await navigator.bluetooth.getDevices(); dev = ds.find(d => c.dev && d.id === c.dev.id) || null; } catch(_){} }
+      if (pedir && (!dev || c.trocar)) dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices: BT_SERV}); if (!dev) return null; info = {id: dev.id}; x = await reusa(dev, () => abreBT(dev)); }
+    if (info && !igual(info, c.dev || null)) setD(uso, {dev: info, trocar: false}); else if (c.trocar) setD(uso, {trocar: false});
+    CON[uso] = {...x, via: c.via}; return CON[uso]; }
+
+  /* página → imagem preto e branco no tamanho exato da impressora */
+  let _h2c = null; const h2c = () => _h2c || (_h2c = new Promise((ok, erro) => { if (window.html2canvas) return ok(); const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload = ok; s.onerror = () => { _h2c = null; erro(new Error('Não consegui carregar o gerador de imagem. Confira a internet.')); }; document.head.appendChild(s); }));
+  async function rasteriza(html, papel){ await h2c(); const P = PAPEL_IMP[papel] || PAPEL_IMP['80mm'], dots = DOTS[papel] || 576;
+    const box = document.createElement('div'); box.style.cssText = `position:fixed;left:-20000px;top:0;width:${P.larg};background:#fff;color:#000;padding:0;margin:0;font-family:Arial,Helvetica,sans-serif`;
+    box.innerHTML = `<style>${CUPOM_CSS}</style>${html}`; box.querySelectorAll('.paper').forEach(p => { p.style.border = '0'; p.style.margin = '0'; p.style.maxWidth = 'none'; p.style.width = '100%'; p.style.boxShadow = 'none'; });
+    document.body.appendChild(box); const imgs = [...box.querySelectorAll('img')]; await Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 2500); })));
+    const partes = box.querySelectorAll(':scope > .paper').length > 1 ? [...box.querySelectorAll(':scope > .paper')] : [box];
+    const out = [];
+    try { for (const el of partes){ const cv = await window.html2canvas(el, {backgroundColor:'#fff', scale: dots / el.offsetWidth, logging:false, useCORS:true});
+      out.push(mono(cv, dots, ALT[papel])); } } finally { box.remove(); }
+    return out; }
+  function mono(cv, dots, alt){ const w = dots, h = alt ? Math.min(alt, Math.round(cv.height * w / cv.width)) : Math.round(cv.height * w / cv.width);
+    const c2 = document.createElement('canvas'); c2.width = w; c2.height = alt || h; const g = c2.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c2.width, c2.height); g.drawImage(cv, 0, 0, w, h);
+    const px = g.getImageData(0, 0, c2.width, c2.height).data, bw = Math.ceil(w / 8), bits = new Uint8Array(bw * c2.height);
+    for (let y = 0; y < c2.height; y++) for (let x = 0; x < w; x++){ const i = (y * w + x) * 4; if (px[i] * .3 + px[i+1] * .59 + px[i+2] * .11 < 150) bits[y * bw + (x >> 3)] |= 0x80 >> (x & 7); }
+    return {bw, h: c2.height, bits}; }
+  const cat = arr => { const n = arr.reduce((a, b) => a + b.length, 0), o = new Uint8Array(n); let k = 0; arr.forEach(b => { o.set(b, k); k += b.length; }); return o; };
+  const txt = s => new TextEncoder().encode(s);
+  function bytesDe(img, lingua, papel){
+    if (lingua === 'escpos'){ const parts = [new Uint8Array([0x1b, 0x40])];
+      for (let y = 0; y < img.h; y += 128){ const hh = Math.min(128, img.h - y); parts.push(new Uint8Array([0x1d, 0x76, 0x30, 0, img.bw & 255, img.bw >> 8, hh & 255, hh >> 8]), img.bits.slice(y * img.bw, (y + hh) * img.bw)); }
+      parts.push(new Uint8Array([0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0])); return cat(parts); }
+    if (lingua === 'tspl'){ const mm = papel === '4x6' ? [101.6, 152.4] : papel === '100x100' ? [100, 100] : [100, 150]; const inv = img.bits.map(b => 255 - b);
+      return cat([txt(`SIZE ${mm[0]} mm,${mm[1]} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\nBITMAP 0,0,${img.bw},${img.h},0,`), inv, txt('\r\nPRINT 1,1\r\n')]); }
+    const hex = Array.from(img.bits, b => b.toString(16).padStart(2, '0')).join('').toUpperCase(), tot = img.bits.length;
+    return txt(`^XA^PW${img.bw * 8}^LL${img.h}^FO0,0^GFA,${tot},${tot},${img.bw},${hex}^FS^XZ`); }
+
+  async function imprimeDireto(uso, html, papel){ const c = cfgD(uso); const con = await conecta(uso, false); if (!con) throw new Error('A impressora não está conectada. Vá em Vendas › Impressão e toque em Conectar.');
+    const imgs = await rasteriza(html, papel); for (const im of imgs) await con.escreve(bytesDe(im, c.lingua, papel)); return imgs.length; }
+  window.imprimeDireto = imprimeDireto;
+
+  /* liga no botão Imprimir de sempre: se a conexão direta estiver ativa, vai direto; se falhar, abre a janela de impressão */
+  const _imp = imprimir; imprimir = async function(uso){ const c = cfgD(uso); if (c.via === 'off') return _imp.apply(this, arguments);
+    const p = pedidos.find(x => x.num === docAtual?.num); if (!p) return; const papel = $('#impPapel')?.value || papelDe(uso);
+    const html = uso === 'Cupom' ? cupomLoja(p, papel) : etiquetaHTML(dadosEtiqueta(p), docAtual.declara);
+    try { toast('Imprimindo…'); const n = await imprimeDireto(uso, html, papel); toast(n > 1 ? `${n} etiquetas enviadas para a impressora.` : 'Enviado para a impressora.'); }
+    catch(e){ CON[uso] = null; toast((e.message || 'A impressora não respondeu.') + ' Abrindo a janela de impressão.'); return _imp.apply(this, arguments); } };
+
+  /* tela Vendas › Impressão */
+  const pinta = () => { const box = $('#g-impressoras'); if (!box || box.querySelector('#impDireta')) return;
+    box.querySelectorAll('.panel .note').forEach(n => { if (/nenhum site consegue/i.test(n.textContent)) n.textContent = 'O painel imprime de dois jeitos: pela janela de impressão do aparelho (qualquer impressora instalada no computador ou celular) ou direto na térmica, sem janela, pela conexão USB, porta COM ou Bluetooth logo abaixo.'; });
+    const bloco = uso => { const c = cfgD(uso), con = CON[uso], tit = uso === 'Cupom' ? 'Cupom de separação (térmica de cupom)' : 'Etiqueta da loja (térmica de etiqueta)';
+      return `<div class="imp-dir"><b>${tit}</b>
+        <div class="row2"><div class="field"><label for="dVia_${uso}">Conexão</label><select id="dVia_${uso}" data-dvia="${uso}">${Object.entries(VIAS).map(([k, n]) => `<option value="${k}" ${k === c.via ? 'selected' : ''} ${k !== 'off' && !TEM[k] ? 'disabled' : ''}>${n}${k !== 'off' && !TEM[k] ? ' (não disponível neste navegador)' : ''}</option>`).join('')}</select></div>
+          <div class="field"><label for="dLin_${uso}">Linguagem da impressora</label><select id="dLin_${uso}" data-dlin="${uso}">${Object.entries(LINGUAS).map(([k, n]) => `<option value="${k}" ${k === c.lingua ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+        ${c.via === 'serial' ? `<div class="field"><label for="dBaud_${uso}">Velocidade da porta</label><select id="dBaud_${uso}" data-dbaud="${uso}">${[9600, 19200, 38400, 57600, 115200].map(b => `<option ${b === +c.baud ? 'selected' : ''}>${b}</option>`).join('')}</select><span class="hint">A maioria usa 9600 ou 115200. Está no manual ou na folha de teste da impressora.</span></div>` : ''}
+        ${c.via !== 'off' ? `<div class="bar" style="margin-top:8px"><button class="btn sm" type="button" data-dcon="${uso}">${con ? 'Conectada: ' + esc(con.nome) : 'Conectar impressora'}</button><button class="btn sm ghost" type="button" data-dtest="${uso}">Imprimir teste direto</button></div>` : ''}
+        ${msgD[uso] ? `<p class="note" style="margin:6px 0 0">${esc(msgD[uso])}</p>` : ''}</div>`; };
+    box.insertAdjacentHTML('beforeend', `<div class="panel" id="impDireta"><div class="lbl" style="margin-top:0">Conexão direta com a térmica (sem janela de impressão)</div>
+      <p class="note" style="margin:2px 0 10px">Funciona no Chrome e no Edge. O navegador pede para você escolher a impressora uma vez e depois lembra. Se a conexão falhar, o painel abre a janela de impressão normal, então nada deixa de imprimir.</p>
+      ${bloco('Cupom')}${bloco('Etiqueta')}
+      <details class="acc"><summary>Qual conexão escolher?</summary><ol class="imp-passos">
+        <li><b>Porta COM (mais compatível no Windows):</b> impressoras USB que aparecem como porta COM (Elgin, Bematech, Daruma, Knup e muitas genéricas) e impressoras Bluetooth pareadas no Windows. Se a sua só aparece como impressora, instale o “driver de porta virtual (VCOM/USB Serial)” do fabricante.</li>
+        <li><b>USB direto:</b> funciona sem programa no Android (cabo OTG), no Mac e no Linux. No Windows, a impressora instalada com o driver normal fica presa ao Windows: nesse caso use a porta COM ou a janela de impressão.</li>
+        <li><b>Bluetooth (BLE):</b> mini impressoras Bluetooth de 58 mm e várias de etiqueta, pelo Chrome no Android ou no computador. As que só têm Bluetooth antigo (sem BLE) funcionam pela porta COM no Windows.</li>
+        <li><b>Linguagem:</b> cupom quase sempre é ESC/POS. Etiqueta: Zebra usa ZPL; Elgin L42 Pro, Argox, iDPRT, Munbyn, Jadens e Tomate costumam aceitar TSPL. Se sair em branco ou com símbolos, troque a linguagem e imprima o teste de novo.</li>
+        <li><b>Etiqueta oficial do Melhor Envio:</b> continua pela janela de impressão (ela vem em PDF da transportadora). Escolha a térmica de etiqueta e o tamanho 10 x 15 cm.</li></ol></details></div>`); };
+  const _riD = renderImpressoras; renderImpressoras = function(){ const r = _riD.apply(this, arguments); try { pinta(); } catch(e){ console.warn(e); } return r; };
+  const repinta = () => { $('#impDireta')?.remove(); pinta(); };
+  document.addEventListener('change', async e => { const t = e.target;
+    if (t.dataset.dvia){ const u = t.dataset.dvia; CON[u] = null; msgD[u] = ''; setD(u, {via: t.value, dev: null}); return repinta(); }
+    if (t.dataset.dlin){ setD(t.dataset.dlin, {lingua: t.value}); return; }
+    if (t.dataset.dbaud){ const u = t.dataset.dbaud; if (CON[u]){ await CON[u].fecha?.(); CON[u] = null; } setD(u, {baud: +t.value}); return repinta(); } });
+  document.addEventListener('click', async e => { const b = e.target.closest('[data-dcon],[data-dtest]'); if (!b) return; e.preventDefault(); const u = b.dataset.dcon || b.dataset.dtest;
+    try { if (b.dataset.dcon){ if (CON[u]){ const outro = Object.keys(CON).some(k => k !== u && CON[k] && CON[k].escreve === CON[u].escreve); if (!outro) await CON[u].fecha?.(); CON[u] = null; } setD(u, {trocar: true}); const c = await conecta(u, true); msgD[u] = c ? 'Impressora conectada. Faça um teste.' : ''; return repinta(); }
+      const papel = papelDe(u); const html = `<div class="cp ${PAPEL_IMP[papel]?.termica ? 't' : 'a4'}"><div class="cp-top"><img src="${LOJA_INFO.logo}" alt=""><b>${esc(LOJA_INFO.nome)}</b>Teste de impressão direta</div><hr><div class="cp-l"><span>Papel</span><b>${esc(PAPEL_IMP[papel]?.nome || papel)}</b></div><div class="cp-l"><span>Linguagem</span><b>${esc(cfgD(u).lingua.toUpperCase())}</b></div><div class="cp-l"><span>Data</span><span>${new Date().toLocaleString('pt-BR')}</span></div><hr><div class="cp-rod">Acentuação: ç ã é ô · Se saiu inteiro e nítido, está pronto.</div></div>`;
+      if (!CON[u]) await conecta(u, true); await imprimeDireto(u, html, papel); msgD[u] = 'Teste enviado. Se não saiu nada, troque a linguagem ou a velocidade e tente de novo.'; }
+    catch(err){ CON[u] = null; msgD[u] = err && err.name === 'NotFoundError' ? 'Nenhuma impressora escolhida.' : (err.message || 'A impressora não respondeu.'); }
+    repinta(); });
+  const st = document.createElement('style'); st.textContent = `.imp-dir{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px;background:var(--surface)}.imp-dir .row2 .field{margin-top:8px}`; document.head.appendChild(st);
+}
 </script>
 
 </body>
