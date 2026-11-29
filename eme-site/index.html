@@ -5620,6 +5620,23 @@ function carregaMetaPixel(){
 document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaMetaPixel, 0); });
 carregaMetaPixel();
 
+/* ----- Google Analytics 4: só carrega se a cliente aceitar todos os cookies ----- */
+const GA4_ID = 'G-6WC3TGJD3S';
+function carregaGA4(){
+  if (window.__ga4On || !pixelsLiberados()) return;
+  window.__ga4On = true;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA4_ID;
+  document.head.appendChild(s);
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function(){ window.dataLayer.push(arguments); };
+  gtag('js', new Date());
+  gtag('config', GA4_ID);
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaGA4, 0); });
+carregaGA4();
+
 /* ----- título e descrição de cada página (Google e compartilhamento) ----- */
 const DESC_LOJA = 'EME Moda & Fit: moda fitness feminina. Frete grátis acima de R$ 250, 5% OFF na primeira compra e envio para todo o Brasil.';
 function setMeta(titulo, desc){ document.title = titulo; const m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', desc); const og = document.querySelector('meta[property="og:title"]'); if (og) og.setAttribute('content', titulo); const od = document.querySelector('meta[property="og:description"]'); if (od) od.setAttribute('content', desc); }
