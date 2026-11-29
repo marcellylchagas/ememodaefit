@@ -1826,7 +1826,7 @@ function libsPainel(){ if (_libsP) return _libsP; const u = ['https://cdnjs.clou
   _libsP = Promise.all(u.map(src => new Promise(ok => { const e = document.createElement('script'); e.src = src; e.async = true; e.onload = ok; e.onerror = ok; document.head.appendChild(e); }))); return _libsP; }
 if (/#painel/.test(location.hash)) libsPainel();
 /* ================= dados de exemplo ================= */
-const TAMANHOS = ['PP','P','M','G','GG','Único'];
+const TAMANHOS = ['P','M','G','GG','Único'];
 /* tamanhos que a peça usa (na ordem da loja) e a numeração de referência */
 const tamsUsados = p => TAMANHOS.filter(s => Object.values((p && p.est) || {}).some(o => o && o[s] !== undefined));
 const tamsDe = p => { const l = tamsUsados(p); return l.length ? l : ['P','M','G']; };
@@ -2678,7 +2678,7 @@ function renderCategorias(){
       <div class="panel"><div class="lbl" style="margin-top:0">Cor</div><div style="display:flex;flex-wrap:wrap;gap:6px">${ATTR.cores.map((c,i)=>`<span class="chipbtn" style="cursor:default">${esc(c)} <button class="link" data-attrren="${i}" aria-label="Renomear ${esc(c)}">✎</button> <button class="link" data-attrdel="${i}" aria-label="Excluir ${esc(c)}">×</button></span>`).join('')}</div>
         <form id="fAttr" class="field" novalidate><label for="attrNova">Nova cor</label><div class="inrow"><input id="attrNova"><button class="btn sm" type="submit">Adicionar</button></div></form>
         <div class="lbl">Tamanho</div><div style="display:flex;gap:6px">${ATTR.tamanhos.map(t=>`<span class="chipbtn" style="cursor:default">${t}</span>`).join('')}</div>
-        <p class="note" style="margin:8px 0 0">A loja vende só P, M e G. GG conta como G e PP como P.</p></div>
+        <p class="note" style="margin:8px 0 0">Tamanhos da loja: P, M, G e GG (sob encomenda). PP conta como P.</p></div>
       <p class="example">Renomear uma cor aqui atualiza todos os produtos que usam essa cor.</p>`}
     ${catMsg?`<p class="okmsg">${esc(catMsg)}</p>`:''}`;
   catMsg = '';
@@ -3500,7 +3500,7 @@ const CORES_CONH = ['Verde Militar','Azul BB','Rosa BB','Off White','Preto','Bra
 let imp = {linhas:[], fotos:[], ignorados:[], zerados:0, msg:''};
 const pesoG = v => { if (v==null || String(v).trim()==='') return null; const n = numBR(v); if (!n) return null; return /kg/i.test(String(v)) || n < 10 ? Math.round(n*1000) : Math.round(n); };
 const numBR = v => { if (v==null) return 0; let s = String(v).replace(/[^\d,.-]/g,''); if (s.includes(',') && s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g,'').replace(',','.'); else s = s.replace(/,/g,''); return parseFloat(s)||0; };
-function normTam(t){ t = String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim(); if (['PP','P','M','G','GG'].includes(t)) return t; if (/^(U|UN|UNI|UNICO|TU|TAM UNICO|TAMANHO UNICO)$/.test(t)) return 'Único'; return ''; }
+function normTam(t){ t = String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim(); if (t === 'PP') return 'P'; /* v149: PP não existe mais, conta como P */ if (['P','M','G','GG'].includes(t)) return t; if (/^(U|UN|UNI|UNICO|TU|TAM UNICO|TAMANHO UNICO)$/.test(t)) return 'Único'; return ''; }
 function separaNome(nome, cor, tam){
   let n = ' ' + nome + ' ';
   if (!tam){ const m = n.match(/[\s\-\/(](PP|P|M|G|GG|XG)[\s\-\/)]/i); if (m){ tam = m[1]; n = n.replace(m[0], ' '); } }
@@ -3579,7 +3579,7 @@ function renderImport(){
         <li>Preço de venda pela regra de precificação: ${regraTxt()} (você pode editar antes de importar)</li>
         <li>Produto já cadastrado: soma o estoque e atualiza o custo</li>
         <li>Só entram cores e tamanhos com estoque. Zerados ficam de fora</li>
-        <li>GG conta como G e PP como P</li>
+        <li>Tamanhos: P, M, G e GG (sob encomenda). PP conta como P</li>
         <li>Descrição do fornecedor, ou montada pela loja quando não houver</li>
         <li>Fotos: link público ou arquivo JPG/PNG, solto ou no ZIP, ligado pelo nome do arquivo</li>
         <li>Peso: em kg na planilha da loja; nos outros arquivos, você confere na prévia</li>
@@ -4706,7 +4706,7 @@ const COL_AJUDA = {
   'Largura (cm)':'Medidas da embalagem.',
   'Comprimento (cm)':'Medidas da embalagem.',
   'Dias para envio':'Dias úteis para postar depois do pagamento.',
-  'Variações':'Ex.: Cor: Preto | Tamanho: M. Tamanhos aceitos: PP, P, M, G, GG e Único (também aceita U, UN, TU ou Tamanho Único).'
+  'Variações':'Ex.: Cor: Preto | Tamanho: M. Tamanhos aceitos: P, M, G, GG e Único (PP conta como P) (também aceita U, UN, TU ou Tamanho Único).'
 };
 const EXEMPLO = [
   ['conjunto-exemplo-preto.jpg','Conjunto Exemplo','Tecido do fornecedor, com bojo removível.','Moda Fitness','Conjuntos','Ativo','126,00','','90,00','4','','','','0,30','4','25','30','2','Cor: Preto | Tamanho: M'],
@@ -4772,7 +4772,7 @@ function montaProdutos(rows, imgMap){
     });
     const v = parseVar(r.var), qtd = Math.round(numBR(r.est));
     if (qtd <= 0){ zerados.push(`${r.nome} ${v.cor} ${v.tam||v.tamOrig}`); return; }
-    if (!v.tam) g.avisos.push(`Linha ${i+2}: tamanho ${v.tamOrig?`"${v.tamOrig}" não é PP, P, M, G, GG ou Único`:'não informado'}, ficou M`);
+    if (!v.tam) g.avisos.push(`Linha ${i+2}: tamanho ${v.tamOrig?`"${v.tamOrig}" não é P, M, G, GG ou Único`:'não informado'}, ficou M`);
     { let sk = (r.sku||'').toUpperCase().replace(/\s+/g,''), skf = (r.skuf||'').toUpperCase().replace(/\s+/g,''); if (sk && !/^EME/.test(sk) && !skf){ skf = sk; sk = ''; } g.vars.push({cor:v.cor, tam:v.tam||'M', qtd, sku:sk, skuF:skf, ean:(r.ean||'').replace(/\D/g,'')}); }
   });
   const out = [...grupos.values()].map(g => {
