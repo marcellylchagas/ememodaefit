@@ -1830,11 +1830,11 @@ const TAMANHOS = ['PP','P','M','G','GG','Único'];
 /* tamanhos que a peça usa (na ordem da loja) e a numeração de referência */
 const tamsUsados = p => TAMANHOS.filter(s => Object.values((p && p.est) || {}).some(o => o && o[s] !== undefined));
 const tamsDe = p => { const l = tamsUsados(p); return l.length ? l : ['P','M','G']; };
-const NUM_TAM = {PP:'34', P:'34/36', M:'38/40', G:'42/44', GG:'46', 'Único':'36 ao 42'};
-const CM_TAM = {PP:['78–82','60–64','84–88'], P:['83–88','65–70','89–94'], M:['89–96','71–78','95–102'], G:['97–104','79–86','103–110'], GG:['105–112','87–94','111–118'], 'Único':['83–96','65–78','89–102']};
+const NUM_TAM = {PP:'34', P:'34/36', M:'38/40', G:'42/44', GG:'44/46', 'Único':'36 ao 42'};
+const CM_TAM = {PP:['78–82','60–64','84–88'], P:['76–84','58–66','86–94'], M:['84–92','66–74','94–102'], G:['92–100','74–82','102–110'], GG:['96–104','78–86','106–114'], 'Único':['83–96','65–78','89–102']};
 const tamSku = s => s==='Único' ? 'UN' : s;
 const medidasCurto = p => tamsDe(p).map(s => s==='Único' ? 'Único: veste do 36 ao 42' : `${s} ${NUM_TAM[s]}`).join(' · ');
-const tabelaMedidasHTML = p => `<table class="narrow" style="min-width:0"><thead><tr><th>Tamanho</th><th>Numeração</th><th>Busto</th><th>Cintura</th><th>Quadril</th></tr></thead><tbody>${(p ? tamsDe(p) : ['P','M','G','GG']).map(s => `<tr><td>${s}</td><td>${NUM_TAM[s]}</td><td>${CM_TAM[s][0]}</td><td>${CM_TAM[s][1]}</td><td>${CM_TAM[s][2]}</td></tr>`).join('')}</tbody></table><p class="note" style="margin:6px 0 0">Medidas do corpo em cm. Podem variar conforme o tecido e a modelagem de cada peça.</p>`;
+const tabelaMedidasHTML = p => `<table class="narrow" style="min-width:0"><thead><tr><th>Tamanho</th><th>Numeração</th><th>Busto</th><th>Cintura</th><th>Quadril</th></tr></thead><tbody>${(p ? tamsDe(p) : ['P','M','G','GG']).map(s => `<tr><td>${s}${s==='GG' ? '<br><small class="note">sob encomenda</small>' : ''}</td><td>${NUM_TAM[s]}</td><td>${CM_TAM[s][0]}</td><td>${CM_TAM[s][1]}</td><td>${CM_TAM[s][2]}</td></tr>`).join('')}</tbody></table><p class="note" style="margin:6px 0 0">Medidas do corpo em cm. Podem variar conforme o tecido e a modelagem de cada peça.</p>`;
 const PRODUTOS = [
   {id:'bianca', n:'Conjunto Bianca', c:'Moda Fitness › Conjuntos', preco:126, custo:90, est:{Preto:{P:3,M:4,G:2}, 'Verde Militar':{P:1,M:2,G:0}}},
   {id:'lanna', n:'Blusa Lanna', c:'Moda Fitness › Blusas e Regatas', preco:70, custo:50, est:{Marrom:{P:7,M:5,G:3}}},
@@ -4292,7 +4292,7 @@ let conversas = [
 let convAtual = null, convFiltro = 'Abertas', convCanal = 'Todos', iaAuto = false, iaPensando = false;
 function contextoLoja(){
   const pub = PRODUTOS.filter(p=>p.status==='Publicado').slice(0,40).map(p => `${p.n} (${p.c}) ${brl(precoAtual(p))} · ${Object.keys(p.est).map(c=>`${c}: ${TAMANHOS.filter(s=>p.est[c][s]>0).join('/')||'esgotado'}`).join('; ')}`).join('\n');
-  return `Loja EME Moda & Fit (moda fitness feminina), Volta Redonda/RJ. Atendimento: ${horarioTxt()}. Tamanhos P (34/36), M (38/40), G (42/44) e GG (46).
+  return `Loja EME Moda & Fit (moda fitness feminina), Volta Redonda/RJ. Atendimento: ${horarioTxt()}. Tamanhos P (34/36), M (38/40), G (42/44) e GG (44/46), sendo o GG sob encomenda.
 Frete: Melhor Envio para todo o Brasil, motoboy e 99/Uber (valor combinado pelo WhatsApp) em Volta Redonda, retirada no local. Frete grátis a partir de R$ 250. Cupom EME05: 5% na primeira compra acima de R$ 50.
 Pagamento: Pix sem acréscimo, cartão em até 3x com a taxa repassada, e débito. Troca por tamanho ou modelo em até 30 dias corridos, peça sem uso e com etiqueta.
 Produtos e estoque:\n${pub}`;
@@ -4682,7 +4682,7 @@ document.addEventListener('click', e => { if (e.target.closest('#sheet .crumbs b
 /* =====================================================================
    v11 · planilha única da loja, imagens, medidas, códigos e descrição com IA
    ===================================================================== */
-const TAM_TXT = 'Tamanhos: P (34/36), M (38/40), G (42/44) e GG (46).';
+const TAM_TXT = 'Tamanhos: P (34/36), M (38/40), G (42/44) e GG (44/46) sob encomenda.';
 const TAM_TXT_ANTIGO = 'Tamanhos: P (34/36), M (38/40) e G (42/44). GG veste como G e PP como P.';
 const semTam = d => String(d||'').replace(TAM_TXT,'').replace(TAM_TXT_ANTIGO,'').replace(/\n{3,}/g,'\n\n').trim();
 const descComTam = p => `${semTam(p.desc || descMontada(p))}\n\n${TAM_TXT}`;
@@ -5554,7 +5554,7 @@ document.addEventListener('click', e => {
 /* ================= v16: revisão completa ================= */
 /* ----- novas páginas: dúvidas frequentes e entrega ----- */
 POLITICAS.faq = {t:'Dúvidas frequentes', txt:`# Como escolho o tamanho?
-Trabalhamos com os tamanhos P (34/36), M (38/40), G (42/44) e GG (46), conforme a tabela da fabricante. Cada peça mostra os tamanhos disponíveis e a tabela de medidas na página do produto. As medidas são de referência e podem variar conforme a modelagem.
+Trabalhamos com os tamanhos P (34/36), M (38/40), G (42/44) e GG (44/46). O GG é sob encomenda: fale com a gente pelo WhatsApp. Medidas do corpo: P busto 76–84, cintura 58–66 e quadril 86–94 cm; M busto 84–92, cintura 66–74 e quadril 94–102 cm; G busto 92–100, cintura 74–82 e quadril 102–110 cm; GG busto 96–104, cintura 78–86 e quadril 106–114 cm. Para medir: busto na parte mais larga, cintura na parte mais fina e quadril na parte mais larga. Cada peça mostra os tamanhos disponíveis e a tabela de medidas na página do produto. As medidas são de referência e podem variar conforme a modelagem.
 # Quais são as formas de pagamento?
 - Pix, sem acréscimo;
 - Cartão de crédito em até 3x, com a taxa do cartão repassada;
@@ -5607,45 +5607,6 @@ document.addEventListener('click', e => {
 });
 setTimeout(avisoCookies, 50);
 const pixelsLiberados = () => cookieOk === 'todos';
-
-/* ----- Meta Pixel: só carrega se a cliente aceitar todos os cookies ----- */
-const META_PIXEL_ID = '1029532263376346';
-function carregaMetaPixel(){
-  if (window.__metaPixelOn || !pixelsLiberados()) return;
-  window.__metaPixelOn = true;
-  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-  fbq('init', META_PIXEL_ID);
-  fbq('track', 'PageView');
-}
-document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaMetaPixel, 0); });
-carregaMetaPixel();
-
-/* ----- Google Analytics 4: só carrega se a cliente aceitar todos os cookies ----- */
-const GA4_ID = 'G-6WC3TGJD3S';
-function carregaGA4(){
-  if (window.__ga4On || !pixelsLiberados()) return;
-  window.__ga4On = true;
-  const s = document.createElement('script');
-  s.async = true;
-  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA4_ID;
-  document.head.appendChild(s);
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function(){ window.dataLayer.push(arguments); };
-  gtag('js', new Date());
-  gtag('config', GA4_ID);
-}
-document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaGA4, 0); });
-carregaGA4();
-
-/* ----- TikTok Pixel: só carrega se a cliente aceitar todos os cookies ----- */
-const TIKTOK_PIXEL_ID = 'DC5K72RC77UDM53NJ5BG';
-function carregaTikTokPixel(){
-  if (window.__tiktokPixelOn || !pixelsLiberados()) return;
-  window.__tiktokPixelOn = true;
-  !function (w, d, t) { w.TiktokAnalyticsObject = t; var ttq = w[t] = w[t] || []; ttq.methods = ["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"]; ttq.setAndDefer = function(t,e){ t[e] = function(){ t.push([e].concat(Array.prototype.slice.call(arguments,0))); }; }; for (var i = 0; i < ttq.methods.length; i++) ttq.setAndDefer(ttq, ttq.methods[i]); ttq.instance = function(t){ for (var e = ttq._i[t] || [], n = 0; n < ttq.methods.length; n++) ttq.setAndDefer(e, ttq.methods[n]); return e; }; ttq.load = function(e,n){ var r = "https://analytics.tiktok.com/i18n/pixel/events.js"; ttq._i = ttq._i || {}; ttq._i[e] = []; ttq._i[e]._u = r; ttq._t = ttq._t || {}; ttq._t[e] = +new Date; ttq._o = ttq._o || {}; ttq._o[e] = n || {}; var o = d.createElement("script"); o.type = "text/javascript"; o.async = true; o.src = r + "?sdkid=" + e + "&lib=" + t; var a = d.getElementsByTagName("script")[0]; a.parentNode.insertBefore(o, a); }; ttq.load(TIKTOK_PIXEL_ID); ttq.page(); }(window, document, 'ttq');
-}
-document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaTikTokPixel, 0); });
-carregaTikTokPixel();
 
 /* ----- título e descrição de cada página (Google e compartilhamento) ----- */
 const DESC_LOJA = 'EME Moda & Fit: moda fitness feminina. Frete grátis acima de R$ 250, 5% OFF na primeira compra e envio para todo o Brasil.';
