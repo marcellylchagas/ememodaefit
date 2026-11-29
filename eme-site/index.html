@@ -10668,6 +10668,33 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 .ctop-q{font-size:12px;color:var(--muted);margin-top:-4px}
 @media (max-width:600px){ #homeCats.cats-top{gap:14px;justify-content:flex-start} .ctop{width:auto;min-width:84px} .ctop-img{width:min(82px,22vw);height:min(82px,22vw)} .ctop-n{font-size:13px} }`; document.head.appendChild(st); }
 try { if (typeof telaAtual !== 'undefined' && telaAtual === 'inicio') renderHome(); } catch(_){}
+
+/* v156 · grupo VIP no rodapé + banners com link externo */
+{
+  const VIP = 'https://chat.whatsapp.com/IeGLYYUAtvA5cwyzUUpZOo';
+  const ext = l => /^https?:\/\//i.test(String(l || ''));
+  /* links externos abrem em outra aba (banners e grupo VIP) */
+  const _ilX = irLink; irLink = function(l){ if (ext(l)){ try { window.open(l, '_blank', 'noopener'); } catch(_){} return; } return _ilX.apply(this, arguments); };
+  /* rodapé: grupo VIP no Atendimento */
+  const poeVip = () => { const col = document.querySelector('.sfoot .sf-in > div:nth-child(3)'); if (!col || col.querySelector('[data-vip]')) return;
+    const wa = col.querySelector('[data-wa]'); const html = `<button data-vip>${typeof ICO === 'function' && typeof I_WA !== 'undefined' ? ICO(I_WA) : ''}Grupo VIP no WhatsApp</button>`;
+    if (wa) wa.insertAdjacentHTML('afterend', html); else col.querySelector('h4')?.insertAdjacentHTML('afterend', html); };
+  poeVip(); setTimeout(poeVip, 1500);
+  document.addEventListener('click', e => { if (e.target.closest('[data-vip]')){ e.preventDefault(); try { window.open(VIP, '_blank', 'noopener'); } catch(_){} } });
+  /* painel › Aparência › Banners: opção de link externo */
+  const ajustaBanners = () => { document.querySelectorAll('select[data-blk]').forEach(sel => { const i = +sel.dataset.blk, b = ap.banners[i]; if (!b || sel.dataset.ext) return; sel.dataset.ext = '1';
+      sel.insertAdjacentHTML('beforeend', `<option value="ext">Link externo (outro site)</option>`);
+      if (ext(b.link) || b.link === 'ext'){ sel.value = 'ext';
+        sel.closest('.row2')?.insertAdjacentHTML('afterend', `<div class="field" style="margin-top:4px"><label for="bExt${i}">Endereço do link externo</label><input id="bExt${i}" data-bext="${i}" type="url" inputmode="url" placeholder="https://..." value="${esc(ext(b.link) ? b.link : '')}"><span class="hint">Cole o link completo, começando com https://. Ao tocar no banner, ele abre em outra aba.</span></div>`); } }); };
+  const _raX = renderAparencia; renderAparencia = function(){ const r = _raX.apply(this, arguments); try { ajustaBanners(); } catch(e){ console.warn(e); } return r; };
+  document.addEventListener('change', e => { const t = e.target; if (!t.dataset || t.dataset.blk === undefined || t.value !== 'ext') return;
+    e.stopImmediatePropagation(); const b = ap.banners[+t.dataset.blk]; if (!ext(b.link)) b.link = 'ext'; renderAparencia(); setTimeout(() => document.getElementById('bExt' + t.dataset.blk)?.focus(), 50); }, true);
+  document.addEventListener('input', e => { const t = e.target; if (!t.dataset || t.dataset.bext === undefined) return; const b = ap.banners[+t.dataset.bext]; const v = t.value.trim();
+    if (ext(v)){ b.link = v; t.setCustomValidity(''); try { renderBanner(); } catch(_){} } else t.setCustomValidity('Use um link começando com https://'); });
+  /* banner com "ext" sem endereço não leva a lugar nenhum: vai para a loja */
+  const _ilY = irLink; irLink = function(l){ if (l === 'ext') l = 'loja'; return _ilY.call(this, l); };
+  try { if (!document.getElementById('s-gestao')?.hidden && gesAtual === 'aparencia') renderAparencia(); } catch(_){}
+}
 </script>
 
 </body>
