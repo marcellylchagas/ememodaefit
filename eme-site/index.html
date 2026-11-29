@@ -10651,6 +10651,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const i = h.indexOf('<div class="r" style="font-size:11px"><span>Volumes:');
     return i >= 0 ? h.slice(0, i) + bloco + h.slice(i) : h; };
 }
+
+/* v154 · início: "Compre por categorias" mostra só as categorias principais, organizadas */
+{ const _rhC = renderHome; renderHome = function(){ _rhC.apply(this, arguments); const box = $('#homeCats'); if (!box) return;
+    const tops = topsVis(); if (!tops.length){ box.innerHTML = ''; return; }
+    box.className = 'cats-top';
+    box.innerHTML = tops.map(t => { const f = fotoCat(t), n = pubDe(t).length;
+      return `<button class="ctop" data-blink="cat:${esc(catPath(t))}"><span class="ctop-img">${f ? `<img src="${esc(vImg(f))}" alt="" loading="lazy">` : `<span>${typeof emojiCat==='function' ? emojiCat(t.nome) : ''}</span>`}</span><span class="ctop-n">${esc(t.nome)}</span><span class="ctop-q">${n} ${n === 1 ? 'peça' : 'peças'}</span></button>`; }).join(''); }; }
+{ const st = document.createElement('style'); st.textContent = `
+#homeCats.cats-top{display:flex;justify-content:center;flex-wrap:wrap;gap:28px;margin-top:18px}
+.ctop{display:grid;justify-items:center;gap:8px;width:150px;border:0;background:none;padding:0;cursor:pointer;font:inherit;color:inherit}
+.ctop-img{width:136px;height:136px;border-radius:50%;overflow:hidden;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-size:34px;transition:transform .2s,border-color .2s,box-shadow .2s}
+.ctop-img img{width:100%;height:100%;object-fit:cover}
+.ctop:hover .ctop-img,.ctop:focus-visible .ctop-img{transform:translateY(-3px);border-color:#A9CDEF;box-shadow:0 8px 22px rgba(47,109,168,.15)}
+.ctop-n{font:600 15px/1.25 var(--body);text-align:center}
+.ctop-q{font-size:12px;color:var(--muted);margin-top:-4px}
+@media (max-width:600px){ #homeCats.cats-top{gap:12px;justify-content:space-between} .ctop{width:calc(33.33% - 8px)} .ctop-img{width:min(100px,26vw);height:min(100px,26vw)} .ctop-n{font-size:13px} }`; document.head.appendChild(st); }
+try { if (typeof telaAtual !== 'undefined' && telaAtual === 'inicio') renderHome(); } catch(_){}
 </script>
 
 </body>
