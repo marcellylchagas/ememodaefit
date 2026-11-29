@@ -10381,6 +10381,21 @@ if (sbOn()){
     toast(`Cupom ${cod} atualizado.`); });
   const st = document.createElement('style'); st.textContent = `.cup-ed{margin-top:12px;padding-top:12px;border-top:1px solid var(--line,#E3E8EE)}.cup-ed .field{margin-top:8px}`; document.head.appendChild(st);
 }
+
+/* v150 · tudo salvo no Supabase: pixels/analytics e o "lido" do sino passam a ficar no banco (iguais em qualquer aparelho) */
+{ const PUB = ['ga','ads','fb','rotulo','gtm','tiktok','metaCat','teste','metaTag'], PRIV = ['capi','metaTok'];
+  CONFIG.pixels = {pub:true, get:() => Object.fromEntries(PUB.map(k => [k, px[k] || ''])), set:v => { if (v && typeof v === 'object') PUB.forEach(k => { if (typeof v[k] === 'string') px[k] = v[k]; }); }};
+  CONFIG.pixels_priv = {pub:false, get:() => Object.fromEntries(PRIV.map(k => [k, px[k] || ''])), set:v => { if (v && typeof v === 'object') PRIV.forEach(k => { if (typeof v[k] === 'string') px[k] = v[k]; }); }};
+  var SINO = {lidoAte: 0};
+  CONFIG.sino = {pub:false, get:() => SINO, set:v => { if (v && +v.lidoAte > 0) SINO.lidoAte = +v.lidoAte; }};
+  setInterval(() => { try {
+    if (typeof sbAdmin === 'undefined' || !sbAdmin || typeof AVISOS === 'undefined') return;
+    const lidosAqui = AVISOS.filter(a => a.lido).reduce((m, a) => Math.max(m, +a.t || 0), 0);
+    if (lidosAqui > SINO.lidoAte && AVISOS.filter(a => +a.t <= lidosAqui).every(a => a.lido)) SINO.lidoAte = lidosAqui; /* marcou como lido aqui: vale para os outros aparelhos */
+    let mudou = false; AVISOS.forEach(a => { if (!a.lido && +a.t <= SINO.lidoAte){ a.lido = true; mudou = true; } });
+    if (mudou){ guardaAvisos(); marcaSino?.(); }
+  } catch(_){} }, 3000);
+}
 </script>
 
 </body>
