@@ -8288,11 +8288,11 @@ document.addEventListener('click', e => { const bl = e.target.closest('[data-bli
   else { const row = h.querySelector('.row'); if (row){ if (!temBotao(b)) row.remove(); else row.querySelector('[data-blink]')?.setAttribute('data-blink', linkDeBanner(b)); } h.classList.add('mesmo-tam'); } }; }
 { const _raB = renderAparencia; renderAparencia = function(){ _raB.apply(this, arguments);
   ap.banners.forEach((b, i) => { const inp = $('#bBtn' + i); const row = inp?.closest('.row2'); if (!row) return; const url = String(b.url || '');
-    const opts = `<option value="loja" ${!url && (b.link||'loja')==='loja'?'selected':''}>Loja (todos os produtos)</option>${CATS.map(c => `<option value="cat:${esc(catPath(c))}" ${!url && b.link==='cat:'+catPath(c)?'selected':''}>${esc(catPath(c))}</option>`).join('')}<option value="__url" ${url?'selected':''}>Link que eu colar</option>`;
+    const opts = `<option value="loja" ${!url && (b.link||'loja')==='loja'?'selected':''}>Loja (todos os produtos)</option>${CATS.map(c => `<option value="cat:${esc(catPath(c))}" ${!url && b.link==='cat:'+catPath(c)?'selected':''}>${esc(catPath(c))}</option>`).join('')}<option value="__url" ${url?'selected':''}>Link externo (outro site ou link colado)</option>`;
     row.outerHTML = `<label class="switch" style="margin-top:8px"><span class="d"><b>Botão e link</b><span>${temBotao(b) ? (b.img ? 'A cliente toca no banner e vai para o link.' : 'Aparece o botão no banner.') : 'Desligado: o banner só aparece, sem botão e sem link.'}</span></span><input type="checkbox" data-bbotao="${i}" ${temBotao(b)?'checked':''}></label>
       ${temBotao(b) ? `<div class="row2">${b.img ? '' : `<div class="field" style="margin-top:4px"><label for="bBtn${i}">Texto do botão</label><input id="bBtn${i}" data-bbtn="${i}" value="${esc(b.btn||'')}" placeholder="Ex.: Ver a coleção"></div>`}
         <div class="field" style="margin-top:4px"><label for="bLk${i}">Leva para</label><select id="bLk${i}" data-blk2="${i}">${opts}</select></div></div>
-        ${url || b.urlAberto ? `<div class="field" style="margin-top:4px"><label for="bUrl${i}">Cole o link</label><input id="bUrl${i}" data-burl="${i}" value="${esc(url)}" placeholder="https://ememodaefit.pages.dev/conjunto-..." inputmode="url"><span class="hint">Pode ser o link de um produto, de uma categoria ou de outro site.</span></div>` : ''}` : ''}`; });
+        ${url || b.urlAberto ? `<div class="field" style="margin-top:4px"><label for="bUrl${i}">Endereço do link externo</label><input id="bUrl${i}" data-burl="${i}" value="${esc(url)}" placeholder="https://..." inputmode="url"><span class="hint">Cole o link completo, começando com https://. Pode ser de outro site (ex.: grupo do WhatsApp, Instagram) ou de um produto da loja. Links de outros sites abrem em outra aba.</span></div>` : ''}` : ''}`; });
   const ex = [...document.querySelectorAll('#g-aparencia .example')].find(x => /Tamanho recomendado/.test(x.textContent)); if (ex) ex.textContent = 'Tamanho dos banners originais do site: 1600 × 664 pixels (proporção 2,4 : 1). Também serve 1950 × 810 ou 1800 × 747 pixels. Se a imagem tiver outra proporção, ela é cortada nas bordas para caber.'; }; }
 document.addEventListener('change', e => { const t = e.target;
   if (t.dataset.bbotao){ const b = ap.banners[+t.dataset.bbotao]; b.botao = t.checked; renderBanner(); renderAparencia(); return; }
@@ -10681,18 +10681,7 @@ try { if (typeof telaAtual !== 'undefined' && telaAtual === 'inicio') renderHome
     if (wa) wa.insertAdjacentHTML('afterend', html); else col.querySelector('h4')?.insertAdjacentHTML('afterend', html); };
   poeVip(); setTimeout(poeVip, 1500);
   document.addEventListener('click', e => { if (e.target.closest('[data-vip]')){ e.preventDefault(); try { window.open(VIP, '_blank', 'noopener'); } catch(_){} } });
-  /* painel › Aparência › Banners: opção de link externo */
-  const ajustaBanners = () => { document.querySelectorAll('select[data-blk]').forEach(sel => { const i = +sel.dataset.blk, b = ap.banners[i]; if (!b || sel.dataset.ext) return; sel.dataset.ext = '1';
-      sel.insertAdjacentHTML('beforeend', `<option value="ext">Link externo (outro site)</option>`);
-      if (ext(b.link) || b.link === 'ext'){ sel.value = 'ext';
-        sel.closest('.row2')?.insertAdjacentHTML('afterend', `<div class="field" style="margin-top:4px"><label for="bExt${i}">Endereço do link externo</label><input id="bExt${i}" data-bext="${i}" type="url" inputmode="url" placeholder="https://..." value="${esc(ext(b.link) ? b.link : '')}"><span class="hint">Cole o link completo, começando com https://. Ao tocar no banner, ele abre em outra aba.</span></div>`); } }); };
-  const _raX = renderAparencia; renderAparencia = function(){ const r = _raX.apply(this, arguments); try { ajustaBanners(); } catch(e){ console.warn(e); } return r; };
-  document.addEventListener('change', e => { const t = e.target; if (!t.dataset || t.dataset.blk === undefined || t.value !== 'ext') return;
-    e.stopImmediatePropagation(); const b = ap.banners[+t.dataset.blk]; if (!ext(b.link)) b.link = 'ext'; renderAparencia(); setTimeout(() => document.getElementById('bExt' + t.dataset.blk)?.focus(), 50); }, true);
-  document.addEventListener('input', e => { const t = e.target; if (!t.dataset || t.dataset.bext === undefined) return; const b = ap.banners[+t.dataset.bext]; const v = t.value.trim();
-    if (ext(v)){ b.link = v; t.setCustomValidity(''); try { renderBanner(); } catch(_){} } else t.setCustomValidity('Use um link começando com https://'); });
-  /* banner com "ext" sem endereço não leva a lugar nenhum: vai para a loja */
-  const _ilY = irLink; irLink = function(l){ if (l === 'ext') l = 'loja'; return _ilY.call(this, l); };
+  /* painel › Aparência › Banners: o link externo usa a opção "Link externo" do v94 (campo b.url) */
   try { if (!document.getElementById('s-gestao')?.hidden && gesAtual === 'aparencia') renderAparencia(); } catch(_){}
 }
 </script>
