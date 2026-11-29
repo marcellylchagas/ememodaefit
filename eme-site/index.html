@@ -5608,6 +5608,18 @@ document.addEventListener('click', e => {
 setTimeout(avisoCookies, 50);
 const pixelsLiberados = () => cookieOk === 'todos';
 
+/* ----- Meta Pixel: só carrega se a cliente aceitar todos os cookies ----- */
+const META_PIXEL_ID = '1029532263376346';
+function carregaMetaPixel(){
+  if (window.__metaPixelOn || !pixelsLiberados()) return;
+  window.__metaPixelOn = true;
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', META_PIXEL_ID);
+  fbq('track', 'PageView');
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-cookie="todos"]')) setTimeout(carregaMetaPixel, 0); });
+carregaMetaPixel();
+
 /* ----- título e descrição de cada página (Google e compartilhamento) ----- */
 const DESC_LOJA = 'EME Moda & Fit: moda fitness feminina. Frete grátis acima de R$ 250, 5% OFF na primeira compra e envio para todo o Brasil.';
 function setMeta(titulo, desc){ document.title = titulo; const m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', desc); const og = document.querySelector('meta[property="og:title"]'); if (og) og.setAttribute('content', titulo); const od = document.querySelector('meta[property="og:description"]'); if (od) od.setAttribute('content', desc); }
