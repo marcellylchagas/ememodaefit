@@ -10396,6 +10396,111 @@ if (sbOn()){
     if (mudou){ guardaAvisos(); marcaSino?.(); }
   } catch(_){} }, 3000);
 }
+
+/* v151 · declaração de conteúdo oficial dos Correios em cada pedido + nota fiscal (NF-e) preparada para o emissor */
+{
+  const LOJA_REM = {nome:'Marcelly Lourenço Chagas · EME Moda e Fit', documento:'62.790.776/0001-00', rua:'Rua Tiradentes', numero:'94', complemento:'', bairro:'Eucaliptal', cidade:'Volta Redonda', uf:'RJ', cep:'27263-200'};
+  const mDoc = v => { const d = String(v||'').replace(/\D/g,''); return d.length===14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5') : d.length===11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4') : String(v||''); };
+  const mCep = v => { const d = String(v||'').replace(/\D/g,''); return d.length===8 ? d.slice(0,5)+'-'+d.slice(5) : String(v||''); };
+  async function remDecl(){ let r = null; try { r = await carregaRemetente(); } catch(_){}
+    return (r && r.nome && r.rua) ? {...LOJA_REM, ...r, documento: r.documento || LOJA_REM.documento} : LOJA_REM; }
+  const MES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const DC_CSS = `.dc{font:11px/1.35 Arial,Helvetica,sans-serif;color:#000;background:#fff;max-width:180mm;margin:0 auto}
+.dc h1{font-size:16px;text-align:center;margin:0 0 8px;letter-spacing:.5px}
+.dc table{width:100%;border-collapse:collapse;margin:0 0 6px}
+.dc td,.dc th{border:1px solid #000;padding:3px 5px;vertical-align:top;text-align:left}
+.dc th{background:#eee;font-size:11px}
+.dc .t{background:#ddd;text-align:center;font-weight:bold}
+.dc .n{text-align:right;white-space:nowrap}
+.dc .c{text-align:center}
+.dc .lb{font-size:9px;color:#333;display:block}
+.dc p{margin:4px 0;text-align:justify}
+.dc .ass{margin-top:22px;display:flex;justify-content:space-between;gap:20px}
+.dc .ass div{flex:1;text-align:center;border-top:1px solid #000;padding-top:3px}
+.dc .obs{font-size:9.5px;margin-top:8px}`;
+  function declHTML(p, r){
+    const e = p.end || {}, L = linhasPedido(p), tot = L.reduce((a,l) => a + (+l.unit||0)*(+l.qtd||0), 0), qt = L.reduce((a,l) => a + (+l.qtd||0), 0), hoje = new Date();
+    const end = (rua, n, comp, bairro) => [rua && (rua + (n ? ', ' + n : ', s/n')), comp, bairro].filter(Boolean).join(' · ');
+    const pessoa = (tit, nome, endTxt, cid, uf, cep, doc) => `<table><tr><td class="t" colspan="4">${tit}</td></tr>
+      <tr><td colspan="4"><span class="lb">NOME</span>${esc(nome||'')}</td></tr>
+      <tr><td colspan="4"><span class="lb">ENDEREÇO</span>${esc(endTxt||'')}</td></tr>
+      <tr><td><span class="lb">CIDADE</span>${esc(cid||'')}</td><td style="width:14%"><span class="lb">UF</span>${esc(String(uf||'').toUpperCase())}</td><td style="width:22%"><span class="lb">CEP</span>${esc(mCep(cep))}</td><td style="width:28%;white-space:nowrap"><span class="lb">CPF/CNPJ</span>${esc(mDoc(doc))}</td></tr></table>`;
+    return `<style>${DC_CSS}</style><div class="paper dc">
+      <h1>DECLARAÇÃO DE CONTEÚDO</h1>
+      ${pessoa('REMETENTE', r.nome, end(r.rua, r.numero, r.complemento, r.bairro), r.cidade, r.uf, r.cep, r.documento)}
+      ${pessoa('DESTINATÁRIO', p.cliente, end(e.rua, e.num, e.comp, e.bairro), e.cidade, e.uf, p.cep || e.cep, p.cpf)}
+      <table><tr><td class="t" colspan="4">IDENTIFICAÇÃO DOS BENS</td></tr>
+        <tr><th style="width:9%" class="c">ITEM</th><th>CONTEÚDO</th><th style="width:12%" class="c">QUANT.</th><th style="width:18%" class="n">VALOR</th></tr>
+        ${L.map((l,i) => `<tr><td class="c">${i+1}</td><td>${esc(l.nome)}</td><td class="c">${l.qtd}</td><td class="n">${brl((+l.unit||0)*(+l.qtd||0))}</td></tr>`).join('')}
+        <tr><td colspan="2" class="n"><b>TOTAIS</b></td><td class="c"><b>${qt}</b></td><td class="n"><b>${brl(tot)}</b></td></tr>
+        <tr><td colspan="3" class="n"><b>PESO TOTAL (kg)</b></td><td class="n"><b>${esc(pesoPedido(p).kg)}</b></td></tr></table>
+      <table><tr><td class="t">DECLARAÇÃO</td></tr><tr><td>
+        <p>Declaro que não me enquadro no conceito de contribuinte previsto no art. 4º da Lei Complementar nº 87/1996, uma vez que não realizo, com habitualidade ou em volume que caracterize intuito comercial, operações de circulação de mercadoria, ainda que se iniciem no exterior, ou estou dispensado da emissão da nota fiscal por força da legislação tributária vigente, responsabilizando-me, nos termos da lei e a quem de direito, por informações inexatas ou falsas.</p>
+        <p>Declaro ainda que não estou postando conteúdo inflamável, explosivo, causador de combustão espontânea, tóxico, corrosivo, gás ou qualquer outro conteúdo que constitua perigo, conforme o art. 13 do Título IV da Lei nº 6.538/78.</p>
+        <div class="ass"><div>${esc(r.cidade || 'Volta Redonda')}, ${hoje.getDate()} de ${MES[hoje.getMonth()]} de ${hoje.getFullYear()}</div><div>Assinatura do Declarante/Remetente</div></div>
+      </td></tr></table>
+      <p class="obs"><b>OBSERVAÇÃO:</b> Constitui crime contra a ordem tributária suprimir ou reduzir tributo, ou contribuição social e qualquer acessório (Lei 8.137/90 Art. 1º, V).</p>
+      <p class="obs">Pedido ${esc(numPed(p.num))} · ${esc(dataBR(p.data instanceof Date ? p.data : new Date(p.data)))}</p></div>`;
+  }
+  let declNum = null;
+  async function abrirDeclaracao(num){ const p = pedidos.find(x => x.num === num); if (!p) return; declNum = num; const r = await remDecl();
+    const fE = p.end && p.end.rua && (p.cep || p.end.cep), fC = String(p.cpf||'').replace(/\D/g,'').length === 11;
+    $('#sheet').innerHTML = `<div class="grab"></div><div class="head"><h3 id="pdTitle" style="font-size:20px">Declaração de conteúdo · ${esc(numPed(p.num))}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+      <p class="note" style="margin:0 0 8px">Modelo oficial dos Correios, aceito no lugar da nota fiscal. Imprima, assine e cole do lado de fora do pacote.</p>
+      ${fE ? '' : '<p class="proto">Este pedido não tem o endereço completo da cliente. Confira e complete à mão antes de postar.</p>'}
+      ${fC ? '' : '<p class="proto">Este pedido não tem o CPF da cliente. Complete à mão se a agência pedir.</p>'}
+      <div style="overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff">${declHTML(p, r)}</div>
+      <button class="btn full" style="margin-top:12px" type="button" data-declimp="${p.num}">Imprimir declaração (A4)</button>`;
+    $('#veil').hidden = false; }
+  async function imprimirDeclaracao(num){ const p = pedidos.find(x => x.num === num); if (!p) return; const r = await remDecl(); imprimirHTML(declHTML(p, r), 'a4', `Declaração de conteúdo ${numPed(p.num)}`); }
+  window.abrirDeclaracao = abrirDeclaracao;
+
+  /* botões em cada pedido (cliente nova ou antiga) */
+  const poeBotoes = () => document.querySelectorAll('#ordList .order .acts [data-cupom]').forEach(b => { const acts = b.parentElement; if (acts.querySelector('[data-declara]')) return;
+    b.insertAdjacentHTML('afterend', `<button class="btn sm ghost" data-declara="${b.dataset.cupom}">Declaração de conteúdo</button><button class="btn sm ghost" data-nfped="${b.dataset.cupom}">Nota fiscal</button>`); });
+  const _rpD = renderPedidos; renderPedidos = function(){ const r = _rpD.apply(this, arguments); try { poeBotoes(); } catch(_){} return r; };
+  setInterval(() => { if (!document.hidden && document.getElementById('ordList')) poeBotoes(); }, 1500);
+
+  /* nota fiscal: configuração salva no Supabase, sem emissão de mentira */
+  Object.assign(nf, {emissor:'', notas:{}}); delete nf.cert;
+  CONFIG.nf = {pub:false, get:() => ({ambiente:nf.ambiente, serie:nf.serie, ncm:nf.ncm, cfopIn:nf.cfopIn, cfopOut:nf.cfopOut, auto:nf.auto, emissor:nf.emissor}),
+    set:v => { if (v && typeof v === 'object') ['ambiente','serie','ncm','cfopIn','cfopOut','auto','emissor'].forEach(k => { if (k in v) nf[k] = v[k]; }); }};
+  const EMISSORES = ['Focus NFe','NFE.io','Nuvem Fiscal','Outro'];
+  faltaNF = function(){ const f = []; if (!nf.emissor) f.push('contratar e conectar um emissor de notas'); if (!/^\d{8}$/.test(nf.ncm||'')) f.push('informar o NCM padrão (8 números)'); return f; };
+  emitirNF = function(num, silencioso){ if (!silencioso) toast('A NF-e fica disponível quando o emissor de notas estiver conectado. Por enquanto, use a declaração de conteúdo.'); return false; };
+  leNF = function(){ nf.ambiente = $('#nfAmb').value; nf.serie = $('#nfSerie').value.replace(/\D/g,'') || '1'; nf.ncm = $('#nfNcm').value.replace(/\D/g,''); nf.cfopIn = $('#nfCfi').value.replace(/\D/g,''); nf.cfopOut = $('#nfCfo').value.replace(/\D/g,''); nf.auto = $('#nfAuto').checked; nf.emissor = $('#nfEmi').value; };
+  renderNF = function(){ const box = $('#g-notafiscal'); if (!box) return;
+    const peds = pedidos.filter(p => !p.exemplo && !p.cancel && !p.reemb).sort((a,b) => b.num - a.num), f = faltaNF();
+    box.innerHTML = `
+      <div class="panel"><div class="lbl" style="margin-top:0">Como enviar sem nota fiscal</div>
+        <p class="note" style="margin:0">Cada pedido tem o botão <b>Declaração de conteúdo</b>: é o modelo oficial dos Correios, aceito no lugar da nota quando a loja não é obrigada a emitir NF. Os dados da loja saem de Configurações › Entregas (remetente). Confirme com o seu contador se o seu caso se encaixa.</p></div>
+      <div class="sec"><h2>Pedidos</h2><span>${peds.length}</span></div>
+      <div class="panel">${peds.length ? peds.slice(0, 60).map(p => `<div class="ship"><div class="d"><b>${esc(numPed(p.num))} · ${esc(p.cliente||'')}</b><span>${esc(p.itens||'')} · ${brl(p.total)} · ${dataBR(p.data instanceof Date ? p.data : new Date(p.data))}</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-declara="${p.num}">Declaração de conteúdo</button><button class="btn sm ghost" data-nfemit="${p.num}" ${f.length ? 'disabled title="Falta conectar o emissor"' : ''}>Emitir NF-e</button></div></div>`).join('') : '<p class="note" style="margin:0">Nenhum pedido ainda.</p>'}</div>
+      <div class="panel"><div class="lbl" style="margin-top:0">Emitente</div>
+        <dl class="kv"><dt>Razão social</dt><dd>62.790.776 MARCELLY LOURENCO CHAGAS</dd><dt>CNPJ</dt><dd>62.790.776/0001-00</dd><dt>Regime</dt><dd>MEI (Simples Nacional)</dd><dt>Endereço</dt><dd>Rua Tiradentes, 94 · Eucaliptal · Volta Redonda/RJ</dd></dl></div>
+      <form class="panel" id="fNF" novalidate><div class="lbl" style="margin-top:0">Nota fiscal (NF-e) · preparada para o emissor</div>
+        <p class="note" style="margin:0 0 8px">Para emitir NF-e de verdade é preciso contratar um emissor de notas e ter o certificado digital A1. O certificado é enviado direto no site do emissor (por segurança, ele não fica no painel). Quando contratar, me avise para eu ligar o emissor aqui.</p>
+        <div class="field" style="margin-top:0"><label for="nfEmi">Emissor de notas</label><select id="nfEmi"><option value="">Ainda não contratei</option>${EMISSORES.map(x => `<option ${x===nf.emissor?'selected':''}>${x}</option>`).join('')}</select></div>
+        <div class="row2"><div class="field"><label for="nfAmb">Ambiente</label><select id="nfAmb">${['Homologação (teste)','Produção'].map(a=>`<option ${a===nf.ambiente?'selected':''}>${a}</option>`).join('')}</select></div>
+          <div class="field"><label for="nfSerie">Série</label><input id="nfSerie" inputmode="numeric" value="${esc(nf.serie)}"></div></div>
+        <div class="field"><label for="nfNcm">NCM padrão das peças</label><input id="nfNcm" inputmode="numeric" maxlength="8" value="${esc(nf.ncm||'')}" placeholder="8 números"><span class="hint">Confirme o código com o seu contador.</span></div>
+        <div class="row2"><div class="field"><label for="nfCfi">CFOP dentro do RJ</label><input id="nfCfi" inputmode="numeric" maxlength="4" value="${esc(nf.cfopIn)}"></div><div class="field"><label for="nfCfo">CFOP fora do RJ</label><input id="nfCfo" inputmode="numeric" maxlength="4" value="${esc(nf.cfopOut)}"></div></div>
+        <span class="hint">Confirme os CFOPs com o seu contador.</span>
+        <label class="switch" style="margin-top:6px"><span class="d"><b>Emitir sozinha quando o pedido for pago</b><span>Começa a valer quando o emissor estiver conectado</span></span><input type="checkbox" id="nfAuto" ${nf.auto?'checked':''}></label>
+        <button class="btn full" style="margin-top:12px" type="submit">Salvar configuração</button></form>
+      ${f.length ? `<p class="proto">Para emitir NF-e falta ${f.join(' e ')}.</p>` : ''}`; };
+  document.addEventListener('submit', e => { if (e.target.id === 'fNF') setTimeout(() => { try { salvarAgora?.(); } catch(_){} }, 0); }, true);
+
+  /* menu: Vendas › Nota fiscal e declaração */
+  { const g = GES.find(x => x[0] === 'notafiscal'); if (g) g[1] = 'Nota fiscal e declaração'; }
+  { const g = GRUPOS.find(x => x[0] === 'Vendas'); if (g && !g[1].includes('notafiscal')) g[1].push('notafiscal'); }
+
+  document.addEventListener('click', e => { const t = e.target;
+    const d = t.closest('[data-declara]'); if (d){ e.preventDefault(); e.stopImmediatePropagation(); return abrirDeclaracao(+d.dataset.declara); }
+    const i = t.closest('[data-declimp]'); if (i){ e.preventDefault(); e.stopImmediatePropagation(); return imprimirDeclaracao(+i.dataset.declimp); }
+    const n = t.closest('[data-nfped]'); if (n){ e.preventDefault(); e.stopImmediatePropagation(); gesAtual = 'notafiscal'; return renderGestao(); } }, true);
+}
 </script>
 
 </body>
